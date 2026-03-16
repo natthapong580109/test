@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warehouse Efficiency Dashboard - Bundle & Shipping</title>
+    
+    <!-- Chosen Palette: Professional Slate & Sky Blue with Interactive Highlights -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            .print-break { page-break-before: always; }
+            body { background: white; }
+            .chart-container { height: 300px !important; }
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 35vh;
+            max-height: 300px;
+        }
+        .donut-container {
+            position: relative;
+            width: 100%;
+            max-width: 250px;
+            margin: auto;
+            height: 250px;
+        }
+        .editable-active {
+            outline: 2px dashed #0ea5e9;
+            background-color: #f0f9ff;
+            cursor: text;
+        }
+        .layout-img {
+            width: 100%;
+            height: auto;
+            border-radius: 0.75rem;
+            border: 1px solid #e2e8f0;
+            object-fit: contain;
+            min-height: 250px;
+            background-color: #ffffff;
+        }
+        /* Wide format for station preview images as requested */
+        .station-preview-img {
+            width: 100%;
+            height: 450px; 
+            border-radius: 1rem;
+            border: 1px solid #e2e8f0;
+            object-fit: cover;
+            background-color: #f1f5f9;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+        }
+        .table-header {
+            background-color: #f1f5f9;
+            font-weight: bold;
+            text-align: center;
+            font-size: 0.825rem;
+        }
+        .lane-card {
+            border: 2px solid #e2e8f0;
+            transition: all 0.3s ease;
+        }
+        .edit-controls { display: none; }
+        .is-editing .edit-controls { display: flex; }
+        body { background-color: #f8fafc; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#f0f9ff', 500: '#0ea5e9', 600: '#0284c7', 900: '#0c4a6e' },
+                        accent: { 500: '#10b981', 600: '#059669' }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="text-slate-800 antialiased pb-12">
+
+    <!-- Sticky Navigation -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex-shrink-0 flex items-center gap-2">
+                    <div class="w-8 h-8 bg-brand-600 text-white rounded flex items-center justify-center font-bold text-xl">&#9874;</div>
+                    <span class="font-bold text-xl text-slate-900 tracking-tight">Warehouse<span class="text-brand-600">Ops</span></span>
+                </div>
+                <div class="hidden lg:flex space-x-6">
+                    <a href="#layout" class="text-slate-500 hover:text-brand-600 px-3 py-2 text-sm font-medium transition-colors">ผังพื้นที่</a>
+                    <a href="#process" class="text-slate-500 hover:text-brand-600 px-3 py-2 text-sm font-medium transition-colors">ขั้นตอนงาน</a>
+                    <a href="#workstudy" class="text-slate-500 hover:text-brand-600 px-3 py-2 text-sm font-medium transition-colors">ตารางสรุป</a>
+                    <a href="#stations" class="text-slate-500 hover:text-brand-600 px-3 py-2 text-sm font-medium transition-colors">Work Station</a>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="window.print()" class="text-slate-500 hover:text-brand-600 p-2"><span class="text-xl">🖨️</span></button>
+                    <button id="editToggle" onclick="toggleEditMode()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all">
+                        <span>&#9998;</span> <span id="editText">โหมดแก้ไข</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContainer" class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Header -->
+        <header class="mb-10 text-center lg:text-left border-b border-slate-100 pb-8">
+            <h1 id="mainTitle" class="text-3xl md:text-4xl font-extrabold text-slate-900 mb-2 editable">รายงานวิเคราะห์การเพิ่มประสิทธิภาพพื้นที่ Bundle & Shipping</h1>
+            <p class="text-slate-500 editable italic">ข้อมูลเปรียบเทียบผลลัพธ์จากการปรับปรุงพื้นที่เพื่อเพิ่มประสิทธิภาพการส่งมอบ</p>
+        </header>
+
+        <!-- 1. Visual Comparison (Maps) -->
+        <section id="layout" class="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm mb-12">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-2xl font-bold text-slate-800 border-l-4 border-brand-500 pl-3 editable">1. เปรียบเทียบแผนผังพื้นที่ (Layout Optimization)</h2>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                <!-- Current -->
+                <div class="space-y-4">
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Version: AS-IS</span>
+                            <h3 class="font-bold text-slate-700 text-lg editable">ผังเดิม (คอขวดที่จุด Shipping ระยะทาง 200 เมตร)</h3>
+                        </div>
+                        <div class="edit-controls gap-2 mb-1">
+                            <button onclick="document.getElementById('uploadCurrent').click()" class="text-[10px] bg-brand-500 text-white px-2 py-1 rounded">Upload</button>
+                            <input type="file" id="uploadCurrent" class="hidden" accept="image/*" onchange="handleFileUpload(this, 'imgCurrent')">
+                        </div>
+                    </div>
+                    <img id="imgCurrent" src="https://drive.google.com/uc?export=download&id=15lYIQnVBQ6PaJuK55iM0ls9So5pmzdns" alt="" class="layout-img" onerror="this.src='https://placehold.co/600x400?text=Image+Unavailable'">
+                </div>
+                <!-- To-Be -->
+                <div class="space-y-4">
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <span class="text-xs font-bold text-brand-400 uppercase tracking-widest">Version: TO-BE</span>
+                            <h3 class="font-bold text-brand-600 text-lg editable">ผังใหม่ (กระชับพื้นที่ Shipping เหลือ 80 เมตร)</h3>
+                        </div>
+                        <div class="edit-controls gap-2 mb-1">
+                            <button onclick="document.getElementById('uploadNew').click()" class="text-[10px] bg-brand-500 text-white px-2 py-1 rounded">Upload</button>
+                            <input type="file" id="uploadNew" class="hidden" accept="image/*" onchange="handleFileUpload(this, 'imgNew')">
+                        </div>
+                    </div>
+                    <img id="imgNew" src="https://drive.google.com/uc?export=download&id=1ytQVj0U7KDELU-NnveX9UFWhunaUS4pC" alt="" class="layout-img" onerror="this.src='https://placehold.co/600x400?text=Image+Unavailable'">
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Process & ROI Analysis -->
+        <section id="process" class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12 print-break">
+            <!-- Table Section -->
+            <div class="lg:col-span-2 bg-white rounded-3xl p-8 border border-slate-200 shadow-sm overflow-hidden">
+                <h2 class="text-xl font-bold text-slate-800 mb-6 border-l-4 border-brand-500 pl-3 editable">2. รายละเอียดขั้นตอนการทำงานและการโอนย้ายหน้าที่</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-sm">
+                        <thead>
+                            <tr class="table-header border-b-2 border-slate-100">
+                                <th class="p-3 w-12 editable">No.</th>
+                                <th class="p-3 text-left editable">รายละเอียดขั้นตอน (Element Description)</th>
+                                <th class="p-3 w-28 editable">หมวดงานเดิม</th>
+                                <th class="p-3 w-28 editable">หมวดงานใหม่</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-slate-700">
+                            <tr class="border-b border-slate-50"><td class="p-3 text-center font-bold editable">1-4</td><td class="p-3 editable">Base Tasks: Release, Batch Walk, Area Bundle Drag, Scan Cart/Loc</td><td class="p-3 text-center editable">Console Out</td><td class="p-3 text-center editable font-semibold text-brand-600">Console Out</td></tr>
+                            <tr class="border-b border-slate-50 bg-slate-50/50"><td class="p-3 text-center font-bold editable text-red-500">5-7</td><td class="p-3 editable italic text-slate-400">Waste Removed: Preparation steps eliminated</td><td class="p-3 text-center editable">Bundle</td><td class="p-3 text-center editable bg-slate-200 text-slate-300">-</td></tr>
+                            <tr class="border-b border-slate-50"><td class="p-3 text-center font-bold editable">8-9</td><td class="p-3 editable font-medium text-blue-700 underline">ยกขึ้น Conveyor, Confirm & Print ใบปะ (โอนย้ายงานมา Console)</td><td class="p-3 text-center editable">Bundle</td><td class="p-3 text-center editable font-bold text-brand-600 bg-brand-50">Console Out</td></tr>
+                            <tr class="border-b border-slate-50 bg-slate-50/50"><td class="p-3 text-center font-bold editable">10-12</td><td class="p-3 editable">Labeling, Bundling, Palletizing Tasks</td><td class="p-3 text-center editable">Bundle</td><td class="p-3 text-center editable font-semibold text-brand-600">Bundle</td></tr>
+                            <tr class="border-b border-slate-50"><td class="p-3 text-center font-bold editable">13-14</td><td class="p-3 editable font-medium text-accent-700">ลากงานเข้า Area Shipping, Scan Confirm Location (ระยะ 80ม.)</td><td class="p-3 text-center editable">Service</td><td class="p-3 text-center editable font-semibold text-accent-600">Service</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <!-- ROI Section -->
+            <div class="space-y-6">
+                <div class="bg-blue-900 text-white p-6 rounded-3xl shadow-xl">
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2"><span>🛡️</span> ECRS Analysis</h3>
+                    <div class="space-y-4 text-sm">
+                        <div class="border-l-2 border-brand-400 pl-4">
+                            <span class="block font-bold text-brand-300">Eliminate (E)</span>
+                            <p class="opacity-80 editable">กำจัดขั้นตอน 5-7 ที่ซ้ำซ้อน ลดเวลาได้ 108 วินาที</p>
+                        </div>
+                        <div class="border-l-2 border-brand-400 pl-4">
+                            <span class="block font-bold text-brand-300">Rearrange (R)</span>
+                            <p class="opacity-80 editable">ย้ายงานต้นน้ำ (8-9) ให้ Console ทำ เพื่อรักษา Continuous Flow</p>
+                        </div>
+                        <div class="border-l-2 border-brand-400 pl-4">
+                            <span class="block font-bold text-brand-300">Simplify (S)</span>
+                            <p class="opacity-80 editable">ลดระยะทางเดินปลายน้ำลง 60% เพื่อเร่ง Speed การระบาย Order</p>
+                        </div>
+                    </div>
+                </div>
+                <!-- ROI Summary Card -->
+                <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm text-center">
+                    <h3 class="font-bold text-slate-800 mb-2">System ROI</h3>
+                    <div class="text-3xl font-black text-brand-600 editable">-18.2%</div>
+                    <div class="text-xs text-slate-400 uppercase font-bold mb-2">Total Process Lead Time</div>
+                    <p class="text-[10px] text-slate-500 leading-tight editable">จาก 578.0s เหลือ 472.7s (ประหยัดได้ 105.3s/Order)</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. Metrics Summary & Charts -->
+        <section id="workstudy" class="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm mb-12">
+            <h2 class="text-2xl font-bold text-slate-800 mb-6 border-l-4 border-brand-500 pl-3 editable">3. สรุปผลการศึกษาเวลา (Metrics Study)</h2>
+            <div class="overflow-x-auto mb-10">
+                <table class="w-full border-collapse text-sm">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" class="p-2 table-header border">หมวดงาน (Category)</th>
+                            <th colspan="2" class="p-2 bg-cyan-100 font-bold border border-cyan-200">AS-IS (เดิม)</th>
+                            <th colspan="2" class="p-2 bg-amber-100 font-bold border border-amber-200">TO-BE (ปรับปรุง)</th>
+                            <th class="p-2 bg-green-100 font-bold border border-green-200 text-center">Gain</th>
+                        </tr>
+                        <tr class="table-header">
+                            <th class="border">เวลา (Sec)</th><th class="border">Order/hr</th>
+                            <th class="border">เวลา (Sec)</th><th class="border">Order/hr</th>
+                            <th class="border text-center">Productivity</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-center">
+                        <tr class="border-b"><td class="p-3 text-left font-bold editable">Console Out</td><td class="p-3 border">84.0</td><td class="p-3 border">42.86</td><td class="p-3 border font-bold text-blue-600 bg-blue-50">183.2*</td><td class="p-3 border">19.65</td><td class="p-3 border text-red-500 font-bold">-54%</td></tr>
+                        <tr class="border-b"><td class="p-3 text-left font-bold editable">Bundle</td><td class="p-3 border">364.0</td><td class="p-3 border">9.89</td><td class="p-3 border font-bold text-accent-600 bg-accent-50">182.0</td><td class="p-3 border">19.78</td><td class="p-3 border text-accent-600 font-bold">+100%</td></tr>
+                        <tr class="border-b"><td class="p-3 text-left font-bold editable">Service (Shipping)</td><td class="p-3 border">130.0</td><td class="p-3 border">27.69</td><td class="p-3 border font-bold text-accent-600 bg-accent-50">107.5</td><td class="p-3 border">33.49</td><td class="p-3 border text-accent-600 font-bold">+21%</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="bg-slate-50 p-6 rounded-2xl text-center">
+                    <h3 class="font-bold text-slate-500 text-xs mb-4 uppercase tracking-wider editable italic">วิเคราะห์ระยะทาง (Distance Study)</h3>
+                    <div class="chart-container"><canvas id="distanceChart"></canvas></div>
+                </div>
+                <div class="bg-slate-50 p-6 rounded-2xl text-center">
+                    <h3 class="font-bold text-slate-500 text-xs mb-4 uppercase tracking-wider editable italic">วิเคราะห์เวลา (Time Study)</h3>
+                    <div class="chart-container"><canvas id="timeChart"></canvas></div>
+                </div>
+                <div class="bg-slate-50 p-6 rounded-2xl text-center">
+                    <h3 class="font-bold text-slate-500 text-xs mb-4 uppercase tracking-wider editable italic">วิเคราะห์ประสิทธิภาพ (Productivity)</h3>
+                    <div class="chart-container"><canvas id="productivityChart"></canvas></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Demand Strategy & Lane Allocation -->
+        <section id="stations" class="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm mb-12 print-break">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-12 mb-12 border-b border-slate-100 pb-12">
+                <!-- Left Side: Bundle Donut -->
+                <div class="lg:col-span-1 text-center">
+                    <h2 class="text-xl font-bold text-slate-800 mb-6 editable border-l-4 border-brand-500 pl-3 text-left">4. สัดส่วนงาน Bundle</h2>
+                    <div class="donut-container"><canvas id="bundleProportionChart"></canvas></div>
+                    <div class="mt-4 space-y-2 inline-block text-left">
+                        <div class="flex items-center gap-2 text-xs font-bold text-slate-600"><span class="w-3 h-3 bg-brand-500 rounded-full"></span> ต้องมัด: 60%</div>
+                        <div class="flex items-center gap-2 text-xs font-bold text-slate-600"><span class="w-3 h-3 bg-accent-500 rounded-full"></span> ไม่ต้องมัด: 40%</div>
+                    </div>
+                </div>
+                <!-- Right Side: Lane Allocation -->
+                <div class="lg:col-span-2">
+                    <h2 class="text-xl font-bold text-slate-800 mb-6 border-l-4 border-accent-500 pl-3 editable">5. การแบ่ง Lane และการจัดคิวงาน</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[11px]">
+                        <div class="lane-card p-4 rounded-xl shadow-sm bg-slate-50 hover:bg-white transition-all editable"><strong>L1:</strong> 1 OD > 1 RC (งานเบิก 50 RC)</div>
+                        <div class="lane-card p-4 rounded-xl shadow-sm bg-slate-50 hover:bg-white transition-all editable"><strong>L2:</strong> 1 OD ไม่เกิน > RC (มัด 50 RC)</div>
+                        <div class="lane-card p-4 rounded-xl shadow-sm bg-blue-50 border-blue-200 hover:bg-white transition-all editable"><strong>L3:</strong> 1 OD ไม่เกิน 1 RC (มัด 50 RC)</div>
+                        <div class="lane-card p-4 rounded-xl shadow-sm bg-accent-50 border-accent-200 hover:bg-white transition-all editable"><strong>FL:</strong> Fast Lane (ไม่มัด 40 RC)</div>
+                    </div>
+                    <p class="mt-4 text-[11px] text-slate-400 italic">"การแยกประเภทงานทันทีที่ต้นทาง (Shift Selection) ช่วยรักษาจังหวะการไหลของงานใน Fast Lane ให้คงที่"</p>
+                </div>
+            </div>
+
+            <!-- Wide Station Image Comparison -->
+            <div class="space-y-8">
+                <h2 class="text-xl font-bold text-slate-800 border-l-4 border-brand-600 pl-3 editable">6. ผังจุดทำงาน (Workplace Visualization)</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                    <!-- Normal Station (Wider Box) -->
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center px-1">
+                            <span class="text-sm font-bold text-slate-600 editable">Station ปกติ (Standard Setup)</span>
+                            <div class="edit-controls gap-2">
+                                <button onclick="document.getElementById('uploadStatNormal').click()" class="text-[10px] bg-brand-500 text-white px-2 py-1 rounded">Upload</button>
+                                <input type="file" id="uploadStatNormal" class="hidden" accept="image/*" onchange="handleFileUpload(this, 'imgStatNormal')">
+                            </div>
+                        </div>
+                        <img id="imgStatNormal" src="" class="station-preview-img" onerror="this.src='https://placehold.co/800x450?text=Normal+Station+Image+Area'">
+                    </div>
+                    <!-- Station + Conveyor (Wider Box) -->
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center px-1">
+                            <span class="text-sm font-bold text-brand-600 editable">Station + Conveyor (Improved Setup)</span>
+                            <div class="edit-controls gap-2">
+                                <button onclick="document.getElementById('uploadStatConv').click()" class="text-[10px] bg-brand-500 text-white px-2 py-1 rounded">Upload</button>
+                                <input type="file" id="uploadStatConv" class="hidden" accept="image/*" onchange="handleFileUpload(this, 'imgStatConv')">
+                            </div>
+                        </div>
+                        <img id="imgStatConv" src="" class="station-preview-img" onerror="this.src='https://placehold.co/800x450?text=Conveyor+Station+Image+Area'">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Final Strategic Recommendations -->
+        <section id="conclusion" class="bg-slate-900 text-white rounded-3xl p-10 shadow-2xl">
+            <h2 class="text-2xl font-bold mb-8 flex items-center gap-3">
+                <span class="text-brand-500 font-black">✓</span> สรุปข้อเสนอแนะเชิงกลยุทธ์ (Final Strategy)
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
+                <div class="space-y-3">
+                    <div class="w-10 h-10 bg-brand-500/20 rounded-lg flex items-center justify-center text-brand-400 font-bold mb-4">01</div>
+                    <h3 class="font-bold text-brand-400 uppercase text-xs tracking-widest">Load Balancing</h3>
+                    <p class="text-sm text-slate-400 editable">เน้นการใช้พนักงาน Console ช่วยทำ Machine Prep เพื่อให้ Bundle Flow ลื่นไหล 100% ป้องกันงานล้น (Backlog) ที่หน้าเครื่องมัด</p>
+                </div>
+                <div class="space-y-3">
+                    <div class="w-10 h-10 bg-brand-500/20 rounded-lg flex items-center justify-center text-brand-400 font-bold mb-4">02</div>
+                    <h3 class="font-bold text-brand-400 uppercase text-xs tracking-widest">Fast Lane Priority</h3>
+                    <p class="text-sm text-slate-400 editable">ควรแยกประเภทงานที่ไม่ต้องมัด (40%) ออกทันทีตั้งแต่จุด Console เพื่อให้ผ่าน Fast Lane ไปยัง Shipping ได้โดยไม่ต้องต่อคิว</p>
+                </div>
+                <div class="space-y-3">
+                    <div class="w-10 h-10 bg-brand-500/20 rounded-lg flex items-center justify-center text-brand-400 font-bold mb-4">03</div>
+                    <h3 class="font-bold text-brand-400 uppercase text-xs tracking-widest">Material Flow Efficiency</h3>
+                    <p class="text-sm text-slate-400 editable">การยอมให้พนักงานเดินไกลขึ้นในจุด Console เพื่อแลกกับความรวดเร็วในการโหลดสินค้าหน้า Dock คือหัวใจสำคัญของการ Relayout ครั้งนี้</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        let isEditMode = false;
+
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            const btn = document.getElementById('editToggle');
+            const btnText = document.getElementById('editText');
+            const main = document.getElementById('mainContainer');
+            const editableElements = document.querySelectorAll('.editable');
+
+            if (isEditMode) {
+                btn.classList.replace('bg-slate-100', 'bg-brand-500');
+                btn.classList.add('text-white');
+                btnText.textContent = 'บันทึก';
+                main.classList.add('is-editing');
+                editableElements.forEach(el => { el.contentEditable = "true"; el.classList.add('editable-active'); });
+            } else {
+                btn.classList.replace('bg-brand-500', 'bg-slate-100');
+                btn.classList.remove('text-white');
+                btn.classList.add('text-slate-700');
+                btnText.textContent = 'โหมดแก้ไข';
+                main.classList.remove('is-editing');
+                editableElements.forEach(el => { el.contentEditable = "false"; el.classList.remove('editable-active'); });
+            }
+        }
+
+        function handleFileUpload(input, imgId) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = e => document.getElementById(imgId).src = e.target.result;
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function initCharts() {
+            Chart.defaults.font.family = "'Segoe UI', sans-serif";
+            Chart.defaults.color = '#64748b';
+            Chart.register(ChartDataLabels);
+
+            const initSafe = (id, cfg) => {
+                const el = document.getElementById(id);
+                if (!el) return null;
+                return new Chart(el.getContext('2d'), cfg);
+            };
+
+            const commonOptions = { 
+                responsive: true, 
+                maintainAspectRatio: false, 
+                layout: { padding: { top: 40 } }, 
+                plugins: { 
+                    legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }, 
+                    datalabels: { 
+                        anchor: 'end', 
+                        align: 'top', 
+                        font: { weight: 'bold', size: 10 },
+                        color: '#334155',
+                        offset: 2
+                    } 
+                }, 
+                scales: { 
+                    y: { 
+                        display: false,
+                        suggestedMax: (ctx) => {
+                            const data = ctx.chart.data.datasets.flatMap(ds => ds.data);
+                            const maxVal = data.length > 0 ? Math.max(...data) : 100;
+                            return maxVal * 1.4;
+                        }
+                    } 
+                } 
+            };
+
+            initSafe('distanceChart', { type: 'bar', data: { labels: ['Console', 'Shipping'], datasets: [{ label: 'เดิม (ม.)', data: [120, 200], backgroundColor: '#cbd5e1', borderRadius: 4 }, { label: 'ใหม่ (ม.)', data: [160, 80], backgroundColor: '#0ea5e9', borderRadius: 4 }] }, options: commonOptions });
+            initSafe('timeChart', { type: 'bar', data: { labels: ['Console', 'Bundle', 'Shipping'], datasets: [{ label: 'เดิม (s)', data: [84, 364, 130], backgroundColor: '#cbd5e1', borderRadius: 4 }, { label: 'ใหม่ (s)', data: [183.2, 182, 107.5], backgroundColor: '#6366f1', borderRadius: 4 }] }, options: commonOptions });
+            initSafe('productivityChart', { type: 'bar', data: { labels: ['Console', 'Bundle', 'Shipping'], datasets: [{ label: 'เดิม (OD/hr)', data: [42.86, 9.89, 27.69], backgroundColor: '#cbd5e1', borderRadius: 4 }, { label: 'ใหม่ (OD/hr)', data: [19.65, 19.78, 33.49], backgroundColor: '#10b981', borderRadius: 4 }] }, options: commonOptions });
+            initSafe('bundleProportionChart', { type: 'doughnut', data: { labels: ['ต้องมัด', 'ไม่ต้องมัด'], datasets: [{ data: [60, 40], backgroundColor: ['#0ea5e9', '#10b981'], borderWidth: 0 }] }, options: { maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false }, datalabels: { color: '#fff', font: { weight: 'bold' }, formatter: v => v + '%' } } } });
+        }
+
+        window.onload = initCharts;
+        document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth' }); }));
+    </script>
+</body>
+</html>
